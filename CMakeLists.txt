@@ -4,9 +4,10 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_EXPORT_COMPILE_COMMANDS true)
 
-project(AdventOfCode2025 LANGUAGES CXX)
+project(AdventOfCode2026 LANGUAGES CXX)
 
 find_package(Boost COMPONENTS log REQUIRED)
+find_package(Z3 REQUIRED)
 
 add_compile_options(
 	$<$<STREQUAL:$<CXX_COMPILER_ID>,Clang>:-fcolor-diagnostics>
@@ -48,6 +49,9 @@ function(aoc X)
 	target_link_libraries("${ZX}" PRIVATE Boost::log utility)
 endfunction()
 
-foreach(X RANGE 1 4)
+foreach(X RANGE 1 7)
 	aoc("${X}")
 endforeach()
+
+target_include_directories(07 PRIVATE ${Z3_INCLUDE_DIR})
+target_link_libraries(07 PRIVATE ${Z3_LIBRARIES})

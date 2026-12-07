@@ -21,5 +21,3 @@ auto read(const std::string& day) -> RType {
 
   return rval;
 }
-
-module : private;
