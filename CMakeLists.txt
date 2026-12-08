@@ -26,7 +26,7 @@ add_compile_options(
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
 	set(asan -g3 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-optimize-sibling-calls)
-	add_compile_options(${asan} -O0 -fstandalone-debug)
+	add_compile_options(${asan} -O0)
 	add_link_options(${asan})
 else()
 	add_compile_options(-O3)
@@ -49,7 +49,7 @@ function(aoc X)
 	target_link_libraries("${ZX}" PRIVATE Boost::log utility)
 endfunction()
 
-foreach(X RANGE 1 7)
+foreach(X RANGE 1 8)
 	aoc("${X}")
 endforeach()
 
