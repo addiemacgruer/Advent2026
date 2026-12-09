@@ -49,7 +49,7 @@ function(aoc X)
 	target_link_libraries("${ZX}" PRIVATE Boost::log utility)
 endfunction()
 
-foreach(X RANGE 1 8)
+foreach(X RANGE 1 9)
 	aoc("${X}")
 endforeach()
 

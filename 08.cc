@@ -23,10 +23,7 @@ auto triangular(size_t n) {
 }
 
 auto inv_t(size_t t) {
-  auto start = size_t(std::sqrt(2 * t));
-  while (triangular(start) < t)
-    ++start;
-  return start;
+  return std::ceil(-0.5 + std::sqrt(0.25 + 2 * t));
 }
 
 auto character_at(const Input& input, size_t pos) -> char {
@@ -52,6 +49,7 @@ auto part2(Input& input) {
 }  // namespace
 
 auto main() -> int {
+  BOOST_LOG_TRIVIAL(info) << "Started";
   BOOST_LOG_TRIVIAL(info) << "1: " << part1(input);
   BOOST_LOG_TRIVIAL(info) << "2: " << part2(input);
 }

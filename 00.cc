@@ -7,11 +7,7 @@ import Read;
 
 namespace {
 
-struct Instruction {
-  virtual ~Instruction() = default;
-};
-
-using Input = boost::unordered_flat_map<std::string, Instruction>;
+using Input = boost::unordered_flat_map<std::string, std::string>;
 
 struct Parser {
   auto operator()(Input& rval, std::string& line) -> void {}
@@ -30,6 +26,6 @@ auto part2(const Input& input) {
 auto main() -> int {
   auto input = read<Input, Parser>("04");
   BOOST_LOG_TRIVIAL(info) << "Day 1: read " << input.size() << " lines";
-  BOOST_LOG_TRIVIAL(info) << "1: " << part1(input);  // 8124
-  BOOST_LOG_TRIVIAL(info) << "2: " << part2(input);  // 1574
+  BOOST_LOG_TRIVIAL(info) << "1: " << part1(input);
+  BOOST_LOG_TRIVIAL(info) << "2: " << part2(input);
 }
