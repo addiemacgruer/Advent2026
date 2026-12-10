@@ -1,5 +1,6 @@
 #include <boost/log/trivial.hpp>
 #include <boost/unordered/unordered_flat_map.hpp>
+#include <boost/unordered/unordered_flat_map_fwd.hpp>
 #include <boost/unordered/unordered_flat_set.hpp>
 #include <stdexcept>
 #include <string>
@@ -135,7 +136,10 @@ auto debug_print(const Input& input) {
   for (auto y = 0; y < height; ++y) {
     auto line = std::string{};
     for (auto x = 0; x < height; ++x) {
-      line.push_back(input.at(Point{x, y}));
+      if (!input.contains(Point{x, y}))
+        line.push_back(' ');
+      else
+        line.push_back(input.at(Point{x, y}));
     }
     BOOST_LOG_TRIVIAL(debug) << line;
   }
@@ -228,7 +232,7 @@ auto part1(const Input& orig_input) {
 
 using Fill = boost::unordered_flat_set<Point>;
 
-auto flood_fill(const Input& input, Point& start) {
+auto flood_fill(const Input& input, const Point& start) {
   auto fill = Fill{};
   auto added = Fill{};
   added.insert(start);
@@ -257,71 +261,143 @@ auto flood_fill(const Input& input, Point& start) {
   return fill;
 }
 
-auto best = size_t(9999);
-auto count = 0;
-auto been_before = boost::unordered_flat_set<size_t>{};
+auto generate_groups(const Input& input) {
+  auto dots = Fill{};
+  for (auto& e : input)
+    if (e.second == '.')
+      dots.insert(e.first);
+  auto groups = std::vector<Fill>{};
+  while (!dots.empty()) {
+    auto& start = *dots.begin();
+    auto group = flood_fill(input, start);
+    for (auto& g : group)
+      dots.erase(g);
+    groups.push_back(std::move(group));
+  }
+  return groups;
+}
 
-auto do_fill(const Input& input) -> std::optional<Input> {
-  auto r = repair(input);
+auto patch_fits(const Input& input, const Input& current) {
+  return false;
+}
 
-  auto p = price(r);
-  if (been_before.contains(p))
-    return {};
-  been_before.insert(p);
+auto fits(
+  char token,
+  const Point& point,
+  const Input& input,
+  const Input& current
+) {
+  auto my_sides = shapes.at(token);
+  for (auto& direction : directions) {
+    auto adj = add(point, direction.second);
+    bool i_connect = my_sides & direction.first;
+    if (!input.contains(adj) && i_connect)
+      return false;
+    if (!input.contains(adj))
+      continue;
+    auto test = current.contains(adj) ? current.at(adj) : input.at(adj);
+    if (test == '.')
+      continue;
 
-  auto dc = dot_count(r);
+    bool they_connect = shapes.at(test) & opposite(direction.first);
+    if (i_connect && they_connect)
+      continue;
+    if (!i_connect && !they_connect)
+      continue;
+    return false;
+  }
+  return true;
+}
 
-  auto w = walk(r);
-  if (dc == 0) {
-    auto desired = input.size() - dot_count(input, '#') - 1;
-    BOOST_LOG_TRIVIAL(debug) << "walk " << w.walk_length << " desired "
-                             << input.size() - dot_count(input, '#');
-    if (w.walk_length == desired)
-      return r;
+auto generate_patch(
+  const Input& input,
+  boost::unordered_flat_map<size_t, Input>& patches,
+  Input current,
+  Fill remaining
+) {
+  if (remaining.empty()) {
+    //    debug_print(current);
+    auto key = price(current);
+    patches.insert({key, std::move(current)});
+    return;
   }
 
-  ++count;
-  if (dc < best || count % 10000 == 0) {
-    best = std::min(dc, best);
+  auto element = *remaining.begin();
+  remaining.erase(element);
+  for (auto& token : std::vector<char>{'-', '|', 'F', '7', 'L', 'J'}) {
+    if (!fits(token, element, input, current))
+      continue;
+    auto c_copy = current;
+    c_copy.insert({element, token});
+    generate_patch(input, patches, c_copy, remaining);
+  }
+}
+
+auto generate_patches(const Input& input, const std::vector<Fill>& fills) {
+  auto patches = std::vector<std::vector<Input>>{};
+  auto possibilities = size_t{1};
+  for (auto i = 0; i < fills.size(); ++i) {
+    auto patch = boost::unordered_flat_map<size_t, Input>{};
+    generate_patch(input, patch, Input{}, fills.at(i));
     BOOST_LOG_TRIVIAL(debug)
-      << "Best: " << best << " current " << dc << " tested " << count;
-    //    debug_print(input);
+      << i << " size " << fills.at(i).size() << " possible: " << patch.size();
+    if (patch.size() == 0)
+      throw std::runtime_error("failed");
+    possibilities *= patch.size();
+    auto lin_patch = std::vector<Input>{};
+    for (auto& entry : patch)
+      lin_patch.push_back(entry.second);
+    patches.push_back(std::move(lin_patch));
   }
+  BOOST_LOG_TRIVIAL(debug) << "There are " << possibilities << " possibilities";
+  return patches;
+}
 
-#if 0
-  //  BOOST_LOG_TRIVIAL(debug) << "";
-  BOOST_LOG_TRIVIAL(debug) << "Walk to " << w.end.first << "," << w.end.second
-                           << " length " << w.walk_length;
-  //  debug_print(r);
-#endif
+auto desired = -1;
+auto best = 0;
+auto count = 0;
 
-  for (auto& p : w.possibles) {
-    auto copy = r;
-    copy[w.end] = p;
-    auto success = do_fill(copy);
+auto evaluate_patches(
+  const Input& input,
+  const std::vector<std::vector<Input>>& patches,
+  size_t offset = 0
+) -> std::optional<Input> {
+  if (offset >= patches.size()) {
+    ++count;
+    if (count % 1000 == 0)
+      BOOST_LOG_TRIVIAL(debug) << "Count: " << count;
+    auto w = walk(input);
+    if (w.walk_length > best) {
+      best = w.walk_length;
+      BOOST_LOG_TRIVIAL(debug) << "New best: " << best << " @ " << count;
+    }
+    if (w.walk_length == desired) {
+      BOOST_LOG_TRIVIAL(debug) << "Solution @ " << count;
+      return {input};
+    }
+    //    BOOST_LOG_TRIVIAL(debug) << "No: " << w.walk_length;
+    return {};
+  }
+  for (auto& patch : patches.at(offset)) {
+    auto i_copy = input;
+    for (auto& e : patch)
+      i_copy[e.first] = e.second;
+    auto success = evaluate_patches(i_copy, patches, offset + 1);
     if (success)
       return success;
   }
   return {};
 }
 
-auto part2(const Input& orig_input) -> size_t {
+auto part2(const Input& orig_input) {
   auto input = repair(orig_input);
-  while (true) {
-    if (dot_count(input) == 0) {
-      debug_print(input);
-      return price(input);
-    }
-    auto end = walk(input);
-    auto fill = flood_fill(input, end.end);
-    //    debug_print(input);
-    auto next = do_fill(input);
-    BOOST_LOG_TRIVIAL(debug) << "";
-    debug_print(next.value());
-    return price(next.value());
-  }
+  desired = input.size() - dot_count(input, '#') - 1;
+  auto groups = generate_groups(input);
+  auto patches = generate_patches(input, groups);
 
-  return {};
+  auto success = evaluate_patches(input, patches).value();
+  debug_print(success);
+  return price(success);
 }
 
 }  // namespace
